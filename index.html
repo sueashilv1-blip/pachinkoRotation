@@ -6,64 +6,200 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="回転率メモ">
-  <title>パチンコ回転率記録</title>
+  <meta name="apple-mobile-web-app-title" content="回転率カウンター">
+  <title>パチンコ回転率カウンター</title>
   <style>
     :root {
-      --bg: #f2f2f7;
-      --card: #ffffff;
-      --text: #1c1c1e;
-      --sub: #8e8e93;
-      --blue: #007aff;
-      --red: #ff3b30;
-      --green: #34c759;
-      --border: #e5e5ea;
+      --bg: #07060d;
+      --panel: #131122;
+      --panel-light: #1e1a36;
+      --text: #f8f9ff;
+      --sub: #9e9bb8;
+      --gold: #ffd700;
+      --gold-dark: #b8860b;
+      --cyan: #00f0ff;
+      --pink: #ff1e8e;
+      --red: #ff2a2a;
+      --border: rgba(255, 215, 0, 0.25);
     }
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
+
     body {
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", sans-serif;
-      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(255, 30, 142, 0.18), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(0, 240, 255, 0.15), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(255, 215, 0, 0.12), transparent 50%),
+        var(--bg);
       color: var(--text);
+      min-height: 100dvh;
       padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      padding-bottom: calc(28px + env(safe-area-inset-bottom));
     }
+
+    /* 確定フラッシュ演出 */
+    #flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(255, 215, 0, 0.6), transparent);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999;
+      transition: opacity 0.12s ease-out;
+    }
+    #flash.active {
+      opacity: 1;
+    }
+
     header {
       position: sticky;
       top: 0;
-      z-index: 10;
-      background: rgba(242, 242, 247, 0.85);
-      backdrop-filter: blur(12px);
-      padding: 14px 20px 10px;
-      border-bottom: 0.5px solid var(--border);
+      z-index: 20;
+      background: rgba(11, 9, 22, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 14px 20px 12px;
+      border-bottom: 1.5px solid var(--gold);
+      box-shadow: 0 4px 20px rgba(255, 215, 0, 0.18);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     header h1 {
       margin: 0;
       font-size: 20px;
-      font-weight: 700;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #fff5a8, #ffd700, #ff8c00, #ffd700);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shine 3s linear infinite;
     }
+    @keyframes shine {
+      to { background-position: 200% center; }
+    }
+    .status-pill {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--cyan);
+      border: 1px solid var(--cyan);
+      padding: 3px 9px;
+      border-radius: 99px;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+      letter-spacing: 0.05em;
+    }
+
     .container {
       padding: 16px;
       max-width: 600px;
       margin: 0 auto;
     }
+
     .card {
-      background: var(--card);
-      border-radius: 16px;
+      background: linear-gradient(160deg, rgba(28, 24, 52, 0.94), rgba(13, 11, 24, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 18px;
       padding: 16px;
-      margin-bottom: 16px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+      margin-bottom: 18px;
+      box-shadow:
+        0 8px 28px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
+
     h2 {
-      font-size: 14px;
+      font-size: 13px;
       margin: 0 0 12px 0;
-      color: var(--sub);
-      font-weight: 600;
+      color: var(--gold);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
+    h2::before {
+      content: "◆";
+      color: var(--pink);
+      text-shadow: 0 0 8px var(--pink);
+    }
+
+    /* 7セグ風 リアルタイム液晶パネル */
+    .lcd-box {
+      position: relative;
+      background: #06050c;
+      border: 2px solid #2e2952;
+      border-radius: 14px;
+      padding: 14px 12px;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      text-align: center;
+      gap: 10px;
+      margin: 12px 0 14px;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .lcd-box .lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--sub);
+      margin-bottom: 4px;
+      letter-spacing: 0.05em;
+    }
+    .lcd-box .val {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+    #previewSpins {
+      color: #fff;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+    }
+    #previewRate {
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
+    }
+
+    /* アツい（18〜21.9） */
+    .lcd-box.hot {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(255, 215, 0, 0.4), inset 0 0 22px rgba(255, 215, 0, 0.15);
+    }
+    .lcd-box.hot #previewRate {
+      color: var(--gold);
+      text-shadow: 0 0 16px rgba(255, 215, 0, 0.9);
+    }
+
+    /* 激アツ・レインボー（22以上） */
+    .lcd-box.rainbow {
+      border-color: #fff;
+      animation: rainbowBorder 1.8s linear infinite, pulse 0.9s ease-in-out infinite alternate;
+    }
+    .lcd-box.rainbow #previewRate {
+      background: linear-gradient(90deg, #ff2a2a, #ffae00, #ffff00, #00ff66, #00f0ff, #cc00ff, #ff1e8e);
+      background-size: 300% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shine 1.2s linear infinite;
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
+    }
+    @keyframes rainbowBorder {
+      0% { box-shadow: 0 0 22px #ff2a2a, inset 0 0 18px rgba(255, 42, 42, 0.25); }
+      33% { box-shadow: 0 0 22px #00ff66, inset 0 0 18px rgba(0, 255, 102, 0.25); }
+      66% { box-shadow: 0 0 22px #00f0ff, inset 0 0 18px rgba(0, 240, 255, 0.25); }
+      100% { box-shadow: 0 0 22px #ff1e8e, inset 0 0 18px rgba(255, 30, 142, 0.25); }
+    }
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.015); }
+    }
+
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -77,88 +213,98 @@
     }
     label {
       display: block;
-      font-size: 12px;
+      font-size: 11px;
+      font-weight: 700;
       color: var(--sub);
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
-    input, select {
+    input {
       width: 100%;
-      padding: 11px 12px;
-      border: 1px solid var(--border);
+      padding: 12px;
+      border: 1.5px solid #352e60;
       border-radius: 10px;
-      font-size: 16px; /* iOSの自動ズーム防止 */
-      background: #fafafa;
-      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      background: #0b0917;
+      color: #fff;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input:focus, select:focus {
-      border-color: var(--blue);
-      background: #fff;
+    input::placeholder {
+      color: #554f7a;
+      font-weight: 400;
     }
+    input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+    }
+
     .seg-control {
       display: flex;
-      background: var(--bg);
-      border-radius: 10px;
+      background: #090813;
+      border: 1px solid #302a56;
+      border-radius: 11px;
       padding: 3px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .seg-control button {
       flex: 1;
       border: none;
       background: transparent;
-      padding: 8px;
+      padding: 9px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 800;
       color: var(--sub);
       border-radius: 8px;
       cursor: pointer;
+      transition: 0.2s;
     }
     .seg-control button.active {
-      background: #fff;
-      color: var(--text);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      background: linear-gradient(135deg, var(--pink), #b80066);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 30, 142, 0.5);
     }
-    .preview-box {
-      background: #eef6ff;
-      border: 1px solid #cce3ff;
-      border-radius: 12px;
-      padding: 12px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      text-align: center;
-      gap: 8px;
-      margin: 10px 0 14px;
-    }
-    .preview-box .lbl {
-      font-size: 11px;
-      color: #4a6b96;
-    }
-    .preview-box .val {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--blue);
-    }
+
+    /* PUSH風ゴールドボタン */
     button.primary {
       width: 100%;
-      padding: 13px;
-      background: var(--blue);
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 600;
+      padding: 15px;
+      background: linear-gradient(180deg, #fff194 0%, #ffd700 45%, #e69500 100%);
+      color: #1c1000;
+      border: 2px solid #fff7c2;
+      border-radius: 14px;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
       cursor: pointer;
+      box-shadow:
+        0 6px 20px rgba(255, 196, 0, 0.45),
+        inset 0 2px 2px rgba(255, 255, 255, 0.7);
+      transition: transform 0.08s, filter 0.1s;
     }
     button.primary:active {
-      opacity: 0.75;
+      transform: scale(0.97) translateY(2px);
+      filter: brightness(1.15);
     }
+
+    /* 履歴リスト */
     .record-item {
-      border-bottom: 0.5px solid var(--border);
-      padding: 12px 0;
+      background: rgba(9, 7, 20, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 4px solid var(--cyan);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .record-item.hot {
+      border-left-color: var(--gold);
+    }
+    .record-item.rainbow {
+      border-left-color: var(--pink);
+      box-shadow: 0 0 14px rgba(255, 30, 142, 0.25);
     }
     .record-item:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
+      margin-bottom: 0;
     }
     .record-top {
       display: flex;
@@ -167,16 +313,18 @@
       margin-bottom: 8px;
     }
     .record-title {
-      font-weight: 700;
+      font-weight: 800;
       font-size: 15px;
+      color: #fff;
     }
     .badge {
       display: inline-block;
-      background: var(--bg);
-      color: var(--text);
+      background: rgba(255, 215, 0, 0.18);
+      border: 1px solid var(--gold);
+      color: var(--gold);
       font-size: 11px;
-      font-weight: 600;
-      padding: 2px 7px;
+      font-weight: 800;
+      padding: 1px 7px;
       border-radius: 6px;
       margin-left: 6px;
     }
@@ -184,15 +332,15 @@
       display: block;
       font-size: 11px;
       color: var(--sub);
-      margin-top: 2px;
+      margin-top: 3px;
     }
     .record-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
-      background: var(--bg);
+      background: #141129;
       padding: 8px;
-      border-radius: 10px;
+      border-radius: 8px;
       text-align: center;
     }
     .record-stats span {
@@ -201,31 +349,61 @@
       color: var(--sub);
     }
     .record-stats strong {
-      font-size: 14px;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
     }
-    .rate-highlight {
-      color: var(--blue);
-    }
+    .rate-cyan { color: var(--cyan); }
+    .rate-gold { color: var(--gold); text-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
+    .rate-pink { color: #ff69b4; text-shadow: 0 0 10px rgba(255, 30, 142, 0.8); }
+
     .delete-btn {
-      background: none;
-      border: none;
-      color: var(--red);
-      font-size: 12px;
-      padding: 2px 6px;
+      background: rgba(255, 42, 42, 0.15);
+      border: 1px solid rgba(255, 42, 42, 0.4);
+      color: #ff6b6b;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
       cursor: pointer;
     }
     .empty {
       text-align: center;
       color: var(--sub);
       font-size: 13px;
-      padding: 16px 0;
+      padding: 18px 0;
+    }
+    #toast {
+      position: fixed;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: linear-gradient(90deg, #ff1e8e, #ffd700);
+      color: #111;
+      font-weight: 900;
+      padding: 10px 22px;
+      border-radius: 99px;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 6px 24px rgba(255, 30, 142, 0.6);
+      opacity: 0;
+      transition: 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      z-index: 1000;
+      pointer-events: none;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
   </style>
 </head>
 <body>
 
+  <div id="flash"></div>
+  <div id="toast">★ 記録確定 ★</div>
+
   <header>
-    <h1>回転率メモ</h1>
+    <h1>⚡ 回転率カウンター</h1>
+    <div class="status-pill" id="rankBadge">STANDBY</div>
   </header>
 
   <div class="container">
@@ -251,7 +429,6 @@
         </div>
       </div>
 
-      <!-- 投資の入力モード切替 -->
       <label>投資の入力方法</label>
       <div class="seg-control">
         <button type="button" id="modeYen" class="active" onclick="setMode('yen')">投資額 (円)</button>
@@ -265,31 +442,31 @@
         </div>
       </div>
 
-      <!-- リアルタイム計算プレビュー -->
-      <div class="preview-box">
+      <!-- 液晶風リアルタイム表示 -->
+      <div class="lcd-box" id="lcdBox">
         <div>
-          <div class="lbl">回した回転数</div>
-          <div class="val" id="previewSpins">0回</div>
+          <div class="lbl">通常回転数</div>
+          <div class="val" id="previewSpins">0</div>
         </div>
         <div>
           <div class="lbl" id="previewRateLabel">1,000円あたり</div>
-          <div class="val" id="previewRate">0.0回</div>
+          <div class="val" id="previewRate">0.0</div>
         </div>
       </div>
 
-      <button class="primary" onclick="addRecord()">この記録を保存する</button>
+      <button class="primary" onclick="addRecord()">PUSH！記録を確定</button>
     </div>
 
     <!-- 履歴 -->
     <div class="card">
-      <h2>保存した記録</h2>
+      <h2>実戦ログ</h2>
       <div id="list"></div>
     </div>
   </div>
 
   <script>
     const STORAGE_KEY = 'pachinko_rotation_v1';
-    let investMode = 'yen'; // 'yen' or 'ball'
+    let investMode = 'yen';
 
     function setMode(mode) {
       investMode = mode;
@@ -317,7 +494,6 @@
       if (diffSpins <= 0 || investVal <= 0) {
         return { diffSpins: Math.max(0, diffSpins), rate: 0 };
       }
-      // 円なら1000円あたり、玉なら250玉あたり
       const unit = mode === 'yen' ? 1000 : 250;
       const rate = diffSpins / (investVal / unit);
       return { diffSpins, rate };
@@ -329,8 +505,41 @@
       const investVal = parseInt(document.getElementById('investValue').value, 10) || 0;
 
       const { diffSpins, rate } = calcStats(startSpin, currentSpin, investVal, investMode);
-      document.getElementById('previewSpins').textContent = `${diffSpins}回`;
-      document.getElementById('previewRate').textContent = `${rate.toFixed(1)}回`;
+      document.getElementById('previewSpins').textContent = `${diffSpins}`;
+      document.getElementById('previewRate').textContent = `${rate.toFixed(1)}`;
+
+      const lcd = document.getElementById('lcdBox');
+      const badge = document.getElementById('rankBadge');
+      lcd.classList.remove('hot', 'rainbow');
+
+      if (rate >= 22) {
+        lcd.classList.add('rainbow');
+        badge.textContent = 'RAINBOW ★ 激アツ';
+        badge.style.color = '#ff69b4';
+        badge.style.borderColor = '#ff69b4';
+      } else if (rate >= 18) {
+        lcd.classList.add('hot');
+        badge.textContent = 'GOLD ★ チャンス';
+        badge.style.color = '#ffd700';
+        badge.style.borderColor = '#ffd700';
+      } else if (rate > 0) {
+        badge.textContent = 'ACTIVE';
+        badge.style.color = '#00f0ff';
+        badge.style.borderColor = '#00f0ff';
+      } else {
+        badge.textContent = 'STANDBY';
+        badge.style.color = '#00f0ff';
+        badge.style.borderColor = '#00f0ff';
+      }
+    }
+
+    function triggerEffect() {
+      const flash = document.getElementById('flash');
+      const toast = document.getElementById('toast');
+      flash.classList.add('active');
+      toast.classList.add('show');
+      setTimeout(() => flash.classList.remove('active'), 160);
+      setTimeout(() => toast.classList.remove('show'), 1400);
     }
 
     function loadRecords() {
@@ -373,7 +582,7 @@
       });
       saveRecords(records);
 
-      // 次の入力をしやすくするため、機種名と台番号は残してもOKだが一旦クリアせずスタートだけリセット
+      triggerEffect();
       document.getElementById('investValue').value = '';
       updatePreview();
       render();
@@ -391,7 +600,7 @@
       const listEl = document.getElementById('list');
 
       if (records.length === 0) {
-        listEl.innerHTML = '<div class="empty">まだ記録がありません</div>';
+        listEl.innerHTML = '<div class="empty">まだ実戦ログがありません</div>';
         return;
       }
 
@@ -401,8 +610,18 @@
         const rateLabel = r.investMode === 'yen' ? '1kあたり' : '250玉あたり';
         const badgeHtml = r.number ? `<span class="badge">${escapeHtml(r.number)}番台</span>` : '';
 
+        let itemClass = '';
+        let rateClass = 'rate-cyan';
+        if (rate >= 22) {
+          itemClass = 'rainbow';
+          rateClass = 'rate-pink';
+        } else if (rate >= 18) {
+          itemClass = 'hot';
+          rateClass = 'rate-gold';
+        }
+
         return `
-          <div class="record-item">
+          <div class="record-item ${itemClass}">
             <div class="record-top">
               <div>
                 <span class="record-title">${escapeHtml(r.machine)}</span>${badgeHtml}
@@ -413,7 +632,7 @@
             <div class="record-stats">
               <div><span>通常回転数</span><strong>${diffSpins}回</strong></div>
               <div><span>投資</span><strong>${r.investVal.toLocaleString()}${unitLabel}</strong></div>
-              <div><span>${rateLabel}</span><strong class="rate-highlight">${rate.toFixed(1)}回</strong></div>
+              <div><span>${rateLabel}</span><strong class="${rateClass}">${rate.toFixed(1)}回</strong></div>
             </div>
           </div>
         `;
